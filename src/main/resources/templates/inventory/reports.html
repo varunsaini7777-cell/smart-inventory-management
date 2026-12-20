@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{inventory/shared :: head('Reports')}"></head>
+<body>
+<header th:replace="~{inventory/shared :: header('Reports')}"></header>
+<main>
+    <div class="row heading">
+        <h1>Reports</h1>
+        <a class="primary" th:href="@{/reports.csv(days=${days},search=${search},type=${type},itemId=${itemId})}">Download CSV ↓</a>
+    </div>
+    <form class="panel row filters" action="/reports">
+        <input type="hidden" name="itemId" th:value="${itemId}">
+        <input type="search" name="search" aria-label="Item or category" placeholder="Item or category" th:value="${search}">
+        <select name="type" aria-label="Movement type">
+            <option value="">All movements</option>
+            <option th:each="kind : ${ {'Sale','Restock','Created','Edited','Archived','Restored'} }" th:selected="${kind == type}" th:text="${kind}"></option>
+        </select>
+        <select name="days" aria-label="Reporting period">
+            <option th:each="d : ${ {7,30,90,0} }" th:selected="${d == days}" th:value="${d}" th:text="${d == 0 ? 'All time' : 'Last ' + d + ' days'}"></option>
+        </select>
+        <button class="primary">Apply</button><a href="/reports">Reset</a>
+    </form>
+    <p th:if="${!itemId.empty}" class="notice">Showing one item. <a href="/reports">View all items</a></p>
+    <div class="hero summary">
+        <div><div class="kicker">Sales revenue</div><strong th:text="|₹${#numbers.formatDecimal(revenue,1,'COMMA',2,'POINT')}|"></strong></div>
+        <div><div class="kicker">Units sold</div><strong th:text="${sold}"></strong></div>
+        <div><div class="kicker">Units restocked</div><strong th:text="${received}"></strong></div>
+    </div>
+    <section class="panel padded leaders" th:unless="${leaders.empty}">
+        <h2>Top sellers by revenue</h2>
+        <div class="bar" th:each="leader : ${leaders}">
+            <span th:text="${leader.key}"></span>
+            <b th:text="|₹${#numbers.formatDecimal(leader.value,1,'COMMA',2,'POINT')}|"></b>
+            <progress th:max="${leaders[0].value.signum() == 0 ? 1 : leaders[0].value}" th:value="${leader.value}"></progress>
+        </div>
+    </section>
+    <section class="panel">
+        <div class="padded">
+            <h2 th:text="|Stock history (${events.size()})|"></h2>
+            <p>Times are in IST. Tracking starts with the first change after the upgrade.</p>
+        </div>
+        <p class="empty" th:if="${events.empty}">No matching movements. Try another period or <a href="/inventory/list">open inventory</a>.</p>
+        <table th:unless="${events.empty}">
+            <thead><tr><th>Item</th><th>Event</th><th>Time</th><th>Change</th><th>Balance</th><th>Unit price</th><th>Revenue</th></tr></thead>
+            <tbody>
+            <tr th:each="e : ${events}">
+                <td><span th:text="${e.name()}"></span><span class="sub" th:text="${e.category()}"></span></td>
+                <td><span class="badge" th:classappend="${e.change() lt 0 ? 'amber' : ''}" th:text="${e.type()}"></span></td>
+                <td data-label="Time" th:text="${e.timestamp()}"></td>
+                <td data-label="Change" th:text="${e.change() gt 0 ? '+' + e.change() : e.change()}"></td>
+                <td data-label="Balance" th:text="${e.balance()}"></td>
+                <td data-label="Unit price" th:text="|₹${#numbers.formatDecimal(e.price(),1,'COMMA',2,'POINT')}|"></td>
+                <td data-label="Revenue" th:text="${e.type() == 'Sale' ? '₹' + #numbers.formatDecimal(e.revenue(),1,'COMMA',2,'POINT') : '—'}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>

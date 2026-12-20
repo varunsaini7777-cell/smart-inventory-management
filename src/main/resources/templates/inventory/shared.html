@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title + ' · Smart Inventory'}"></title>
+    <link rel="stylesheet" th:href="@{/inventory.css}">
+    <script defer th:src="@{/inventory.js}"></script>
+</head>
+<body>
+<header th:fragment="header(page)">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="box" viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7L12 2ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></symbol>
+        <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+        <symbol id="alert" viewBox="0 0 24 24"><path d="M12 3 1 21h22ZM12 10v4m0 3v.2"/></symbol>
+        <symbol id="money" viewBox="0 0 24 24"><path d="M6 4h12M6 9h12M9 4a5 5 0 0 1 0 10H6l8 7"/></symbol>
+    </svg>
+    <nav>
+        <a class="brand" th:href="@{/}"><svg><use href="#box"/></svg>Smart Inventory</a>
+        <a th:href="@{/}" th:attr="aria-current=${page == 'Dashboard' ? 'page' : null}">Dashboard</a>
+        <a th:href="@{/inventory/list}" th:attr="aria-current=${page == 'Inventory' ? 'page' : null}">Inventory</a>
+        <a th:href="@{/inventory/low-stock}" th:attr="aria-current=${page == 'Low stock' ? 'page' : null}">Low stock</a>
+        <a th:href="@{/reports}" th:attr="aria-current=${page == 'Reports' ? 'page' : null}">Reports</a>
+        <a th:href="@{/inventory/sell}" th:attr="aria-current=${page == 'Sell' ? 'page' : null}">Sell</a>
+        <a th:href="@{/inventory/restock}" th:attr="aria-current=${page == 'Restock' ? 'page' : null}">Restock</a>
+        <a class="primary" th:href="@{/inventory/add}">＋ Add item</a>
+    </nav>
+</header>
+
+<section th:fragment="product(edit)" class="panel editor">
+    <h1 th:text="${edit ? 'Edit item' : 'Add item'}"></h1>
+    <form method="post" th:action="${edit} ? @{'/inventory/edit/' + ${item.id}} : @{/inventory/add}">
+        <input th:if="${edit}" type="hidden" name="revision" th:value="${item.revision}">
+        <label>Item name<input name="name" required pattern=".*\S.*" th:value="${edit ? item.name : ''}"></label>
+        <label>Category<input name="category" placeholder="General" th:value="${edit ? item.category : ''}"></label>
+        <label>Alert when stock falls below<input name="reorderLevel" type="number" min="1" max="2147483647" required th:value="${edit ? item.reorderLevel : 5}"></label>
+        <label>Quantity<input name="quantity" type="number" required min="0" max="2147483647" th:value="${edit ? item.quantity : null}"></label>
+        <label>Unit price (₹)<input name="price" type="number" required min="0" step="0.01" th:value="${edit ? item.price : null}"></label>
+        <div class="row"><a th:href="@{/inventory/list}">Cancel</a><button class="primary" th:text="${edit ? 'Save changes' : 'Add item'}"></button></div>
+    </form>
+</section>
+
+<section th:fragment="movement(sell)" class="panel editor">
+    <h1 th:text="${sell ? 'Sell item' : 'Restock item'}"></h1>
+    <p role="alert" th:if="${error}" th:text="${error}"></p>
+    <p th:if="${items.empty}">Your inventory is empty. <a th:href="@{/inventory/add}">Add an item</a></p>
+    <form th:unless="${items.empty}" method="post" th:action="${sell} ? @{/inventory/sell} : @{/inventory/restock}">
+        <label>Item
+            <select name="itemId" required th:attr="data-sale=${sell}">
+                <option value="">Select an item</option>
+                <option th:each="i : ${items}" th:value="${i.id}" th:attr="data-stock=${i.quantity},data-price=${i.price}"
+                        th:selected="${i.id == (param.itemId == null ? null : param.itemId[0])}" th:disabled="${sell and i.quantity == 0}"
+                        th:text="|${i.name} (${i.quantity} available)|"></option>
+            </select>
+        </label>
+        <label>Quantity<input type="number" name="quantity" min="1" required></label>
+        <output aria-live="polite"></output>
+        <div class="row"><a th:href="@{/inventory/list}">Cancel</a><button class="primary" th:text="${sell ? 'Confirm sale' : 'Restock'}"></button></div>
+    </form>
+</section>
+</body>
+</html>

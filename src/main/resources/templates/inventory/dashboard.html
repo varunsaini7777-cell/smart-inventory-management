@@ -1,284 +1,65 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <title>Smart Inventory Dashboard</title>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome Local -->
-    <link rel="stylesheet" th:href="@{/css/all.min.css}">
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-    <style>
-        /* Base Styles */
-        body {
-            font-family: 'Roboto', sans-serif;
-            margin: 0;
-            background: #fdf6e3; /* light beige */
-            color: #333;
-        }
-
-        /* Page Heading */
-        .heading {
-            text-align: center;
-            margin: 30px 0 5px 0;
-            font-size: 40px;
-            font-weight: 700;
-            color: #4b3f2f;
-        }
-
-        .subtitle {
-            text-align: center;
-            margin-bottom: 20px;
-            font-size: 18px;
-            font-weight: 400;
-            color: #6b5e4d;
-        }
-
-        /* Navigation Bar */
-        nav {
-            background: #d6c6aa;
-            color: white;
-            padding: 15px;
-            display: flex;
-            justify-content: space-around;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        nav a {
-            color: #4b3f2f;
-            text-decoration: none;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            padding: 5px 10px;
-            border-radius: 8px;
-            transition: background 0.3s, color 0.3s;
-        }
-        nav a i { margin-right: 8px; }
-        nav a:hover {
-            color: #fff;
-            background: #4b3f2f;
-        }
-
-        /* Container */
-        .container {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin: 50px 20px;
-            gap: 20px;
-        }
-
-        /* Card Styles */
-        .card {
-            background: #fff9f0;
-            border-radius: 20px;
-            padding: 30px;
-            width: 260px;
-            text-align: center;
-            box-shadow: 0 12px 25px rgba(0,0,0,0.12);
-            margin: 15px;
-            transition: transform 0.3s, box-shadow 0.3s;
-            position: relative;
-        }
-        .card:hover {
-            transform: translateY(-10px);
-            box-shadow: 0 20px 35px rgba(0,0,0,0.2);
-        }
-        .card i {
-            font-size: 40px;
-            color: #c4a467;
-            margin-bottom: 10px;
-        }
-        .card h2 {
-            margin: 10px 0;
-            font-size: 32px;
-            color: #4b3f2f;
-        }
-        .card p {
-            font-size: 16px;
-            color: #6b5e4d;
-            margin: 0;
-        }
-        .card .extra {
-            font-size: 14px;
-            color: #9e8f7e;
-            margin-top: 8px;
-        }
-
-        /* Chart container */
-        .chart-container {
-            background: #fff9f0;
-            padding: 30px;
-            border-radius: 20px;
-            box-shadow: 0 12px 25px rgba(0,0,0,0.12);
-            margin: 50px 20px;
-        }
-
-        /* Footer */
-        footer {
-            text-align: center;
-            padding: 20px;
-            background: #d6c6aa;
-            color: #4b3f2f;
-            margin-top: 50px;
-            font-weight: 500;
-        }
-    </style>
-</head>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{inventory/shared :: head('Dashboard')}"></head>
 <body>
-
-<!-- Page Heading -->
-<div class="heading">Smart Inventory Management</div>
-<div class="subtitle">Efficiently manage your inventory, sales, and stock levels</div>
-
-<!-- Navigation -->
-<nav>
-    <a th:href="@{/}"><i class="fas fa-home"></i> Dashboard</a>
-    <a th:href="@{/inventory/list}"><i class="fas fa-boxes"></i> Inventory</a>
-    <a th:href="@{/inventory/add}"><i class="fas fa-plus-circle"></i> Add Item</a>
-    <a th:href="@{/inventory/sell}"><i class="fas fa-shopping-cart"></i> Sell Item</a>
-    <a th:href="@{/inventory/restock}"><i class="fas fa-sync-alt"></i> Restock</a>
-</nav>
-
-<!-- Stats Cards -->
-<div class="container">
-    <div class="card">
-        <i class="fas fa-box"></i>
-        <h2 th:text="${totalItems}">0</h2>
-        <p>Total Items</p>
-        <div class="extra">All inventory items in your system</div>
+<header th:replace="~{inventory/shared :: header('Dashboard')}"></header>
+<main>
+    <div class="hero">
+        <div><div class="kicker">Inventory overview</div><h1>Dashboard</h1>
+            <a href="/inventory/list">View inventory →</a></div>
+        <div class="heroReport">
+            <div class="kicker">Sales today · IST</div>
+            <strong th:text="|₹${#numbers.formatDecimal(todayRevenue,1,'COMMA',2,'POINT')}|"></strong>
+            <a href="/reports" th:text="|${todayUnits} units sold · Open reports →|"></a>
+        </div>
     </div>
-    <div class="card">
-        <i class="fas fa-exclamation-triangle"></i>
-        <h2 th:text="${lowStock}">0</h2>
-        <p>Low Stock Items</p>
-        <div class="extra">Items running out soon</div>
+    <div class="stats">
+        <a class="panel metric" th:href="@{/inventory/list}">
+            <svg aria-hidden="true"><use href="#box"/></svg>Total items
+            <strong th:text="|${totalItems}|"></strong>
+        </a>
+        <a class="panel metric" th:href="@{/inventory/list}">
+            <svg aria-hidden="true"><use href="#layers"/></svg>Units in stock
+            <strong th:text="|${totalUnits}|"></strong>
+        </a>
+        <a class="panel metric" th:href="@{/inventory/list}">
+            <svg aria-hidden="true"><use href="#money"/></svg>Inventory value
+            <strong th:text="|₹${#numbers.formatDecimal(inventoryValue,1,'COMMA',2,'POINT')}|"></strong>
+        </a>
+        <a class="panel metric" th:href="@{/inventory/low-stock}">
+            <svg aria-hidden="true"><use href="#alert"/></svg>Low stock
+            <strong th:text="|${lowStock}|"></strong>
+        </a>
     </div>
-    <div class="card">
-        <i class="fas fa-layer-group"></i>
-        <h2 th:text="${totalUnits}">0</h2>
-        <p>Total Units In Stock</p>
-        <div class="extra">All physical units currently available</div>
+    <div class="dashboard">
+        <section class="panel padded">
+            <div class="row">
+                <h2>Stock by item</h2>
+                <select id="metric" aria-label="Chart metric" hidden>
+                    <option value="qty">Quantity</option><option value="price">Unit price</option><option value="value">Stock value</option>
+                </select>
+            </div>
+            <p th:if="${items.empty}">Add your first item to see stock levels.</p>
+            <div id="bars">
+                <a th:each="i : ${items}" class="bar" th:href="@{/inventory/edit/{id}(id=${i.id})}"
+                   th:attr="data-qty=${i.quantity},data-price=${i.price},data-value=${i.quantity * i.price}">
+                    <span th:text="${i.name}"></span><b th:text="${i.quantity}"></b>
+                    <progress th:max="${items[0].quantity > 0 ? items[0].quantity : 1}" th:value="${i.quantity}"></progress>
+                </a>
+            </div>
+        </section>
+        <section class="panel padded" th:fragment="alerts(entries)" th:with="entries=${entries ?: alerts}">
+            <h2>Restock needed</h2>
+            <p>Items below their reorder level</p>
+            <p class="empty" th:if="${entries.empty}">No items need restocking.</p>
+            <div class="row warning" th:each="i : ${entries}">
+                <div><strong th:text="${i.name}"></strong>
+                    <small th:text="${i.quantity == 0 ? 'Out of stock' : i.quantity + ' left · Alert below ' + i.reorderLevel}"></small>
+                </div>
+                <a th:href="@{/inventory/restock(itemId=${i.id})}">Restock →</a>
+            </div>
+        </section>
     </div>
-    <div class="card">
-        <i class="fas fa-wallet"></i>
-        <h2 th:text="${#numbers.formatDecimal(inventoryValue, 1, 'COMMA', 2, 'POINT')}">0.00</h2>
-        <p>Inventory Value</p>
-        <div class="extra">Current stock value based on price x quantity</div>
-    </div>
-</div>
-
-<!-- Inventory Metrics Chart -->
-<div class="chart-container">
-    <h2 style="color:#4b3f2f; margin-top:0; text-align:center;">Current Stock Histogram</h2>
-    <p style="text-align:center; color:#6b5e4d; margin-bottom:25px;">
-        Live inventory metrics by item, sorted by available quantity.
-    </p>
-    <div th:if="${hasInventoryData}">
-        <canvas id="inventoryMetricsChart" height="110"></canvas>
-    </div>
-    <div th:unless="${hasInventoryData}" style="text-align:center; color:#6b5e4d; padding:30px 10px;">
-        Add some inventory items to see the histogram populate with live stock metrics.
-    </div>
-</div>
-
-<script th:inline="javascript">
-    const itemLabels = /*[[${itemNames}]]*/ [];
-    const itemQuantities = /*[[${itemQuantities}]]*/ [];
-    const itemPrices = /*[[${itemPrices}]]*/ [];
-    const itemValues = /*[[${itemValues}]]*/ [];
-    const hasInventoryData = /*[[${hasInventoryData}]]*/ false;
-
-    if (hasInventoryData) {
-        const ctx = document.getElementById('inventoryMetricsChart').getContext('2d');
-        new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: itemLabels,
-            datasets: [
-                {
-                    label: 'Quantity In Stock',
-                    data: itemQuantities,
-                    backgroundColor: '#c4a467',
-                    borderColor: '#8f6b32',
-                    borderWidth: 1,
-                    borderRadius: 6,
-                    yAxisID: 'y'
-                },
-                {
-                    label: 'Unit Price',
-                    data: itemPrices,
-                    backgroundColor: '#8ec5a4',
-                    borderColor: '#4f8a66',
-                    borderWidth: 1,
-                    borderRadius: 6,
-                    yAxisID: 'y1'
-                },
-                {
-                    label: 'Stock Value',
-                    data: itemValues,
-                    backgroundColor: '#d9896b',
-                    borderColor: '#a95d42',
-                    borderWidth: 1,
-                    borderRadius: 6,
-                    yAxisID: 'y1'
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'top'
-                },
-                title: {
-                    display: true,
-                    text: 'Per-Item Inventory Metrics'
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            const moneySeries = context.dataset.label === 'Unit Price' || context.dataset.label === 'Stock Value';
-                            const value = moneySeries
-                                ? 'Rs. ' + Number(context.raw).toFixed(2)
-                                : context.raw;
-                            return context.dataset.label + ': ' + value;
-                        }
-                    }
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    position: 'left',
-                    title: {
-                        display: true,
-                        text: 'Units'
-                    }
-                },
-                y1: {
-                    beginAtZero: true,
-                    position: 'right',
-                    grid: {
-                        drawOnChartArea: false
-                    },
-                    title: {
-                        display: true,
-                        text: 'Price / Value'
-                    }
-                }
-            }
-        }
-        });
-    }
-</script>
-
-<!-- Footer -->
-<footer>
-    &copy; 2025 Smart Inventory Management. All Rights Reserved.
-</footer>
-
+</main>
 </body>
 </html>

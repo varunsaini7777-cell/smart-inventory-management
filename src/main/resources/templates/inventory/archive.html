@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{inventory/shared :: head('Archive')}"></head>
+<body>
+<header th:replace="~{inventory/shared :: header('Inventory')}"></header>
+<main>
+    <div class="row heading"><h1>Archived items</h1><a href="/inventory/list">Back to inventory</a></div>
+    <section class="panel padded">
+        <p>Restoring an item returns its previous quantity to inventory. Sales and restock totals stay the same.</p>
+        <p th:if="${items.empty}" class="empty">No archived items.</p>
+        <div th:each="i : ${items}" class="row warning">
+            <div><a th:href="@{/reports(itemId=${i.id},days=0)}" th:text="${i.name}"></a>
+                <span class="sub" th:text="|${i.category} · ${i.archivedQuantity} units|"></span></div>
+            <form method="post" th:action="@{/inventory/restore/{id}(id=${i.id})}">
+                <button class="primary">Restore item</button>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>

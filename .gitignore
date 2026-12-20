@@ -31,3 +31,23 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local configuration, credentials and generated files ###
+.env
+.env.*
+!.env.example
+application-local.*
+application-*.local.*
+*.pem
+*.p12
+*.jks
+*.key
+*.log
+*.class
+*.jar
+*.zip
+/data/
+/dump/
+.DS_Store
+Thumbs.db
+hs_err_pid*

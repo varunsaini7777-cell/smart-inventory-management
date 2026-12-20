@@ -11,6 +11,23 @@ public class InventoryItem {
     private String name;
     private int quantity;
     private double price;
+    private String category = "General";
+    private int reorderLevel = 5;
+    private Long revision;
+    private boolean archived;
+    private int archivedQuantity;
+
+    public int getArchivedQuantity() { return archivedQuantity; }
+    private java.util.List<Movement> history = new java.util.ArrayList<>();
+
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
+    public int getReorderLevel() { return reorderLevel; }
+    public void setReorderLevel(int reorderLevel) { this.reorderLevel = reorderLevel; }
+    public boolean isLowStock() { return quantity < reorderLevel; }
+    public Long getRevision() { return revision; }
+    public boolean isArchived() { return archived; }
+    public java.util.List<Movement> getHistory() { return history; }
 
     public InventoryItem() {}
 

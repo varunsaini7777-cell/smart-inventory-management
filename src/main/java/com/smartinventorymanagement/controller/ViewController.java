@@ -1,6 +1,7 @@
 package com.smartinventorymanagement.controller;
 
 import com.smartinventorymanagement.model.InventoryItem;
+import com.smartinventorymanagement.model.Movement;
 import com.smartinventorymanagement.service.InventoryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -27,17 +28,21 @@ public class ViewController {
                 .sorted(Comparator.comparingInt(InventoryItem::getQuantity).reversed())
                 .toList();
 
-        model.addAttribute("totalItems", inventoryService.getTotalItems());
-        model.addAttribute("lowStock", inventoryService.getLowStockItems());
-        model.addAttribute("totalUnits", inventoryService.getTotalUnitsInStock());
-        model.addAttribute("inventoryValue", inventoryService.getTotalInventoryValue());
-        model.addAttribute("itemNames", items.stream().map(InventoryItem::getName).toList());
-        model.addAttribute("itemQuantities", items.stream().map(InventoryItem::getQuantity).toList());
-        model.addAttribute("itemPrices", items.stream().map(InventoryItem::getPrice).toList());
-        model.addAttribute("itemValues", items.stream()
-                .map(item -> Math.round(item.getPrice() * item.getQuantity() * 100.0) / 100.0)
-                .toList());
-        model.addAttribute("hasInventoryData", !items.isEmpty());
+        var alerts = items.stream().filter(InventoryItem::isLowStock)
+                .sorted(Comparator.comparingInt(InventoryItem::getQuantity)).toList();
+        model.addAttribute("items", items);
+        var start = java.time.LocalDate.now(Movement.ZONE).atStartOfDay(Movement.ZONE).toInstant();
+        var sales = inventoryService.history(null).stream()
+                .filter(e -> !e.time().isBefore(start) && "Sale".equals(e.type())).toList();
+        model.addAttribute("todayUnits", sales.stream().mapToLong(e -> -(long) e.change()).sum());
+        model.addAttribute("todayRevenue", sales.stream().map(Movement::revenue)
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add));
+        model.addAttribute("alerts", alerts);
+        model.addAttribute("totalItems", items.size());
+        model.addAttribute("lowStock", alerts.size());
+        model.addAttribute("totalUnits", items.stream().mapToLong(InventoryItem::getQuantity).sum());
+        model.addAttribute("inventoryValue", items.stream()
+                .mapToDouble(i -> i.getPrice() * i.getQuantity()).sum());
         return "inventory/dashboard";
     }
 

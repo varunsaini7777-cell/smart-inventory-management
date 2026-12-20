@@ -1,118 +1,96 @@
 package com.smartinventorymanagement.service;
 
 import com.smartinventorymanagement.model.InventoryItem;
+import com.smartinventorymanagement.model.Movement;
 import com.smartinventorymanagement.repository.InventoryRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 public class InventoryService {
-
-    private static final Logger logger = LoggerFactory.getLogger(InventoryService.class);
-
     private final InventoryRepository repo;
-    private final Map<String, InventoryItem> fallbackStore = new ConcurrentHashMap<>();
-    private final AtomicBoolean fallbackNoticeLogged = new AtomicBoolean(false);
+    private final MongoTemplate mongo;
 
-    public InventoryService(InventoryRepository repo) {
+    public InventoryService(InventoryRepository repo, MongoTemplate mongo) {
         this.repo = repo;
+        this.mongo = mongo;
+    }
+
+    private Query active() {
+        Query query = Query.query(Criteria.where("archived").ne(true));
+        query.fields().exclude("history");
+        return query;
     }
 
     public List<InventoryItem> getAllItems() {
-        try {
-            return repo.findAll();
-        } catch (Exception ex) {
-            logFallback(ex);
-            return new ArrayList<>(fallbackStore.values());
-        }
-    }
-
-    public InventoryItem addItem(InventoryItem item) {
-        if (item == null) {
-            return null;
-        }
-
-        try {
-            return repo.save(item);
-        } catch (Exception ex) {
-            logFallback(ex);
-            return saveToFallback(item);
-        }
+        return mongo.find(active(), InventoryItem.class);
     }
 
     public InventoryItem getItemById(String id) {
-        if (id == null || id.isBlank()) {
-            return null;
-        }
-
-        try {
-            return repo.findById(id).orElse(null);
-        } catch (Exception ex) {
-            logFallback(ex);
-            return fallbackStore.get(id);
-        }
+        return mongo.findOne(active().addCriteria(Criteria.where("_id").is(id)), InventoryItem.class);
     }
 
-    public void deleteItem(String id) {
-        if (id == null || id.isBlank()) {
-            return;
-        }
-
-        try {
-            repo.deleteById(id);
-        } catch (Exception ex) {
-            logFallback(ex);
-            fallbackStore.remove(id);
-        }
+    public List<InventoryItem> archived() {
+        Query query = Query.query(Criteria.where("archived").is(true));
+        query.fields().exclude("history");
+        return mongo.find(query, InventoryItem.class);
     }
 
-    public int getLowStockItems() {
-        return getLowStockInventory().size();
-    }
-
-    public int getTotalItems() {
-        return getAllItems().size();
-    }
-
-    public int getTotalUnitsInStock() {
-        return getAllItems().stream().mapToInt(InventoryItem::getQuantity).sum();
-    }
-
-    public double getTotalInventoryValue() {
-        return getAllItems().stream()
-                .mapToDouble(item -> item.getPrice() * item.getQuantity())
-                .sum();
-    }
-
-    public int getSoldToday() {
-        // Placeholder for simplicity; implement real logic as needed
-        return 0;
+    public boolean restore(String id) {
+        Query query = Query.query(Criteria.where("_id").is(id).and("archived").is(true));
+        query.fields().exclude("history");
+        InventoryItem item = mongo.findOne(query, InventoryItem.class);
+        if (item == null) return false;
+        item.setQuantity(item.getArchivedQuantity());
+        return record(item, "Restored", 0);
     }
 
     public List<InventoryItem> getLowStockInventory() {
-        return getAllItems().stream().filter(item -> item.getQuantity() < 5).toList();
+        return getAllItems().stream().filter(InventoryItem::isLowStock)
+                .sorted(Comparator.comparingInt(InventoryItem::getQuantity)).toList();
     }
 
-    private InventoryItem saveToFallback(InventoryItem item) {
-        if (item.getId() == null || item.getId().isBlank()) {
-            item.setId(UUID.randomUUID().toString());
-        }
-
-        fallbackStore.put(item.getId(), item);
-        return item;
+    public List<Movement> history(String itemId) {
+        Query query = new Query();
+        if (itemId != null && !itemId.isBlank()) query.addCriteria(Criteria.where("_id").is(itemId));
+        query.fields().include("history");
+        return mongo.find(query, InventoryItem.class).stream()
+                .flatMap(item -> item.getHistory().stream())
+                .sorted(Comparator.comparing(Movement::time).reversed()).toList();
     }
 
-    private void logFallback(Exception ex) {
-        if (fallbackNoticeLogged.compareAndSet(false, true)) {
-            logger.warn("MongoDB is unavailable. The app will use in-memory storage for this session. Cause: {}", ex.getMessage());
-        }
+    public void create(InventoryItem form) {
+        InventoryItem item = new InventoryItem(form.getName(), form.getQuantity(), form.getPrice());
+        item.setCategory(form.getCategory());
+        item.setReorderLevel(form.getReorderLevel());
+        item.getHistory().add(event(item, "Created", 0));
+        repo.insert(item);
+    }
+
+    private Movement event(InventoryItem item, String type, int before) {
+        return new Movement(Instant.now(), type, item.getName(), item.getCategory(),
+                item.getQuantity() - before, item.getQuantity(), item.getPrice());
+    }
+
+    // The stock change and its history entry commit together on standalone MongoDB.
+    public boolean record(InventoryItem item, String type, int before) {
+        Criteria current = Criteria.where("_id").is(item.getId()).and("revision").is(item.getRevision());
+        Criteria archived = current.and("archived");
+        Query query = Query.query("Restored".equals(type) ? archived.is(true) : archived.ne(true));
+        Update update = new Update().set("quantity", item.getQuantity())
+                .set("name", item.getName()).set("price", item.getPrice())
+                .set("category", item.getCategory()).set("reorderLevel", item.getReorderLevel())
+                .set("archived", "Archived".equals(type))
+                .inc("revision", 1L).push("history", event(item, type, before));
+        if ("Archived".equals(type)) update.set("archivedQuantity", before);
+        if ("Restored".equals(type)) update.unset("archivedQuantity");
+        return mongo.updateFirst(query, update, InventoryItem.class).getModifiedCount() == 1;
     }
 }

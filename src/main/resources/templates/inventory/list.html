@@ -1,145 +1,49 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <title>Inventory List</title>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome -->
-    <link rel="stylesheet" th:href="@{/css/all.min.css}">
-    <style>
-        body {
-            font-family: 'Roboto', sans-serif;
-            margin: 0;
-            background: #fdf6e3; /* beige background */
-            color: #333;
-        }
-        nav {
-            background: #d6c6aa;
-            color: white;
-            padding: 15px;
-            display: flex;
-            justify-content: space-around;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        nav a {
-            color: #4b3f2f;
-            text-decoration: none;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            padding: 5px 10px;
-            border-radius: 8px;
-            transition: background 0.3s, color 0.3s;
-        }
-        nav a i { margin-right: 8px; }
-        nav a:hover {
-            color: #fff;
-            background: #4b3f2f;
-        }
-        .container {
-            margin: 40px auto;
-            padding: 20px;
-            max-width: 900px;
-        }
-        h1 { color: #4b3f2f; text-align: center; margin-bottom: 30px; }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: #fff9f0;
-            border-radius: 15px;
-            overflow: hidden;
-            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
-        }
-        th, td {
-            padding: 15px;
-            text-align: left;
-            color: #4b3f2f;
-        }
-        th {
-            background: #d6c6aa;
-            color: #fff;
-            font-weight: 600;
-        }
-        tr:nth-child(even) { background: #fdf1dc; }
-        tr:hover { background: #f6e8d0; transition: 0.3s; }
-        .action-btn {
-            padding: 5px 12px;
-            margin-right: 5px;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 600;
-            color: #fff;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-        }
-        .edit-btn { background: #3b82f6; }
-        .delete-btn { background: #ef4444; }
-        .actions {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-        .inline-form {
-            margin: 0;
-        }
-        footer {
-            text-align: center;
-            padding: 20px;
-            background: #d6c6aa;
-            color: #4b3f2f;
-            margin-top: 50px;
-            font-weight: 500;
-        }
-    </style>
-</head>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{inventory/shared :: head('Inventory')}"></head>
 <body>
-
-<nav>
-    <a th:href="@{/}"><i class="fas fa-home"></i> Dashboard</a>
-    <a th:href="@{/inventory/list}"><i class="fas fa-boxes"></i> Inventory</a>
-    <a th:href="@{/inventory/add}"><i class="fas fa-plus-circle"></i> Add Item</a>
-    <a th:href="@{/inventory/sell}"><i class="fas fa-shopping-cart"></i> Sell Item</a>
-    <a th:href="@{/inventory/restock}"><i class="fas fa-sync-alt"></i> Restock</a>
-</nav>
-
-<div class="container">
-    <h1>Inventory List</h1>
-    <table>
-        <thead>
-        <tr>
-            <th>Name</th>
-            <th>Quantity</th>
-            <th>Price</th>
-            <th>Actions</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr th:each="item : ${items}">
-            <td th:text="${item.name}">Item Name</td>
-            <td th:text="${item.quantity}">0</td>
-            <td th:text="${item.price}">0.00</td>
-            <td>
-                <div class="actions">
-                    <a class="action-btn edit-btn" th:href="@{'/inventory/edit/' + ${item.id}}">
-                        <i class="fas fa-edit"></i>&nbsp;Edit
-                    </a>
-                    <form class="inline-form" th:action="@{'/inventory/delete/' + ${item.id}}" method="post">
-                        <button type="submit" class="action-btn delete-btn">
-                            <i class="fas fa-trash-alt"></i> Delete
-                        </button>
+<header th:replace="~{inventory/shared :: header('Inventory')}"></header>
+<main>
+    <div class="row heading"><h1>Inventory</h1><div class="actions"><a href="/inventory/archive">Archive</a><a href="/reports">Movement history →</a></div></div>
+    <p class="notice" th:if="${notice}" role="status" th:text="${notice}"></p>
+    <p class="notice" th:if="${error}" role="alert" th:text="${error}"></p>
+    <section class="panel">
+        <div class="row tools" hidden>
+            <input type="search" placeholder="Search items by name or category" aria-label="Search items by name or category">
+            <select aria-label="Filter by stock">
+                <option value="">All stock levels</option>
+                <option>In stock</option><option>Low stock</option><option>Out of stock</option>
+            </select>
+            <select aria-label="Sort items" id="sort">
+                <option value="name">Name (A–Z)</option><option value="qty">Quantity (lowest first)</option>
+                <option value="value">Value (highest first)</option>
+            </select>
+        </div>
+        <table th:unless="${items.empty}">
+            <thead><tr><th>Item</th><th>Stock status</th><th>Quantity</th><th>Unit price</th><th>Stock value</th><th>Actions</th></tr></thead>
+            <tbody>
+            <tr th:each="i : ${items}" th:attr="data-qty=${i.quantity},data-value=${i.quantity * i.price}">
+                <td><a th:href="@{/reports(itemId=${i.id},days=0)}" th:text="${i.name}" title="View item history"></a>
+                    <span class="sub" th:text="|${i.category} · Alert below ${i.reorderLevel}|"></span></td>
+                <td><span class="badge" th:classappend="${i.quantity == 0 ? 'red' : (i.lowStock ? 'amber' : '')}"
+                          th:text="${i.quantity == 0 ? 'Out of stock' : (i.lowStock ? 'Low stock' : 'In stock')}"></span></td>
+                <td data-label="Quantity" th:text="${i.quantity}"></td>
+                <td data-label="Unit price" th:text="|₹${#numbers.formatDecimal(i.price,1,'COMMA',2,'POINT')}|"></td>
+                <td data-label="Stock value" th:text="|₹${#numbers.formatDecimal(i.price * i.quantity,1,'COMMA',2,'POINT')}|"></td>
+                <td><div class="actions">
+                    <a th:if="${i.quantity gt 0}" th:href="@{/inventory/sell(itemId=${i.id})}">Sell</a>
+                    <a th:href="@{/inventory/restock(itemId=${i.id})}">Restock</a>
+                    <a th:href="@{/inventory/edit/{id}(id=${i.id})}">Edit</a>
+                    <form class="delete" method="post" th:action="@{/inventory/delete/{id}(id=${i.id})}">
+                        <button class="danger">Archive</button>
                     </form>
-                </div>
-            </td>
-        </tr>
-        </tbody>
-    </table>
-</div>
-
-<footer>
-    &copy; 2025 Smart Inventory Management. All Rights Reserved.
-</footer>
-
+                </div></td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="empty" th:if="${items.empty}">No items yet. <a th:href="@{/inventory/add}">Add your first item</a></p>
+        <p class="count" aria-live="polite"></p>
+    </section>
+</main>
 </body>
 </html>
